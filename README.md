@@ -2,7 +2,7 @@
 
 Untuk node Wings Linux x86_64. Build menghasilkan dua image dengan lip Linux 0.41.1 dan Wine yang sama. Tahap build memicu lip untuk mengunduh dan memverifikasi Wine melalui paket lokal dengan hook Windows sederhana. Hanya direktori Wine yang disalin ke image akhir di /opt/lip-wine. Saat instalasi dan runtime, lip mengaksesnya melalui symlink dalam direktori sementara, tanpa menyalin binary Wine ke volume server.
 
-Installer memasang BDS, LeviLamina, dan paket tambahan pada tahap **Installing**. World, state lip, cache, konfigurasi, dan prefix .lip/wine yang berisi runtime Visual C++ disimpan di volume server. Installer memakai pemilik volume non-root sebagai UID/GID proses lip. Runtime menyetel alokasi UDP lalu menjalankan server lewat lip.
+Installer memasang BDS, LeviLamina, dan paket tambahan pada tahap **Installing**. World, state lip, cache, konfigurasi, dan prefix .lip/wine yang berisi runtime Visual C++ disimpan di volume server. Installer memakai pemilik volume sebagai UID/GID proses lip jika pemiliknya non-root. Jika direktori volume masih milik root, installer mengalihkan kepemilikan direktori tersebut saja ke pengguna container (1000:1000), lalu menjalankan lip sebagai pengguna itu. Wings menyesuaikan kepemilikan file saat boot jika pemeriksaan izin node aktif. Jika pemeriksaan itu dimatikan dan node memakai UID/GID lain, siapkan kepemilikan volume sesuai node sebelum Reinstall. Runtime menyetel alokasi UDP lalu menjalankan server lewat lip.
 
 [Penyimpanan Wine dan prefix lip](https://levimc.org/lip/guides/linux_macos.html) · [Kode installer Wings](https://github.com/pterodactyl/wings/blob/develop/server/install.go)
 

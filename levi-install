@@ -2,19 +2,26 @@
 set -efu
 umask 022
 
+if [ "${EULA:-}" != TRUE ]; then
+    printf '%s\n' 'Set EULA=TRUE saat membuat server setelah menyetujui Minecraft EULA.' >&2
+    exit 1
+fi
+
 if [ "$(id -u)" -eq 0 ]; then
     uid=$(stat -c '%u' /mnt/server)
     gid=$(stat -c '%g' /mnt/server)
     if [ "$uid" -eq 0 ]; then
-        printf '%s\n' 'Volume /mnt/server harus dimiliki oleh UID runtime Wings non-root.' >&2
-        exit 1
+        uid=$(id -u container)
+        gid=$(id -g container)
+        printf 'Menyiapkan direktori volume installer untuk UID/GID %s:%s.\n' "$uid" "$gid"
+        chown --no-dereference "$uid:$gid" /mnt/server
     fi
     exec setpriv --reuid "$uid" --regid "$gid" --clear-groups --no-new-privs \
         /usr/local/bin/levi-exec /usr/local/bin/levi-install
 fi
 
-if [ "${EULA:-}" != TRUE ]; then
-    printf '%s\n' 'Set EULA=TRUE saat membuat server setelah menyetujui Minecraft EULA.' >&2
+if [ ! -w . ]; then
+    printf 'Volume server tidak dapat ditulis oleh UID %s. Periksa pemilik dan izin volume Wings.\n' "$(id -u)" >&2
     exit 1
 fi
 
