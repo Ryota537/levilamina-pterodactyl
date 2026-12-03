@@ -1,0 +1,71 @@
+{
+    "_comment": "Pterodactyl egg untuk LeviLamina Wine Linux x64.",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "name": "LeviLamina (Wine Linux x64)",
+    "author": "maintainer@example.invalid",
+    "description": "Minecraft Bedrock Dedicated Server dengan LeviLamina melalui Wine. lip memasang server pada boot pertama.",
+    "features": [],
+    "docker_images": {
+        "Wine Linux x64": "ghcr.io/Ryota537/levilamina-pterodactyl:latest"
+    },
+    "file_denylist": [],
+    "startup": "/usr/local/bin/entrypoint.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\":\"Server started\"}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/sh\nset -eu\ncd /mnt/server\nprintf '%s\\n' 'Server dipasang oleh lip saat boot pertama. Atur EULA sebelum Start.'\n",
+            "container": "debian:stable-slim",
+            "entrypoint": "sh"
+        }
+    },
+    "variables": [
+        {
+            "name": "Minecraft EULA",
+            "description": "Set TRUE hanya setelah menyetujui https://www.minecraft.net/eula.",
+            "env_variable": "EULA",
+            "default_value": "FALSE",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:TRUE,FALSE",
+            "field_type": "text"
+        },
+        {
+            "name": "Versi LeviLamina",
+            "description": "LATEST atau versi eksplisit, misalnya 26.60.7. Berlaku pada instalasi awal.",
+            "env_variable": "VERSION",
+            "default_value": "LATEST",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|string|max:64|regex:/\\A(?:LATEST|[0-9][0-9A-Za-z.+-]*)\\z/",
+            "field_type": "text"
+        },
+        {
+            "name": "Paket lip tambahan",
+            "description": "Daftar nama paket dipisahkan spasi, dipasang pada instalasi awal. Paket dapat menjalankan kode, jadi hanya administrator yang dapat mengubahnya.",
+            "env_variable": "PACKAGES",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string|max:1024",
+            "field_type": "text"
+        },
+        {
+            "name": "Mirror GitHub",
+            "description": "Opsional. Proxy GitHub tepercaya untuk lip. Jika kosong, lip tetap memakai konfigurasi yang tersimpan.",
+            "env_variable": "GITHUB_MIRROR_URL",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|url|max:512",
+            "field_type": "text"
+        }
+    ]
+}
