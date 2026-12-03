@@ -9,7 +9,7 @@
     "description": "Minecraft Bedrock Dedicated Server dengan LeviLamina melalui Wine. lip memasang server pada tahap Installing di Panel.",
     "features": [],
     "docker_images": {
-        "Wine Linux x64": "ghcr.io/your-owner/levilamina-pterodactyl:latest"
+        "Wine Linux x64": "ghcr.io/ryota537/levilamina-pterodactyl:latest"
     },
     "file_denylist": [],
     "startup": "levi-prepare && exec lip run",
@@ -22,7 +22,7 @@
     "scripts": {
         "installation": {
             "script": "#!/bin/sh\nset -eu\nexec /usr/local/bin/levi-install\n",
-            "container": "ghcr.io/your-owner/levilamina-pterodactyl:installer",
+            "container": "ghcr.io/ryota537/levilamina-pterodactyl:installer",
             "entrypoint": "sh"
         }
     },
