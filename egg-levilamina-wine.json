@@ -9,7 +9,7 @@
     "description": "Minecraft Bedrock Dedicated Server dengan LeviLamina melalui Wine. lip memasang server pada boot pertama.",
     "features": [],
     "docker_images": {
-        "Wine Linux x64": "ghcr.io/Ryota537/levilamina-pterodactyl:latest"
+        "Wine Linux x64": "ghcr.io/ryota537/levilamina-pterodactyl:latest"
     },
     "file_denylist": [],
     "startup": "/usr/local/bin/entrypoint.sh",
