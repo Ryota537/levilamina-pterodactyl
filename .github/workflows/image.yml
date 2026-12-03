@@ -1,0 +1,44 @@
+name: Build and publish Linux x64 image
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source and build
+        shell: bash
+        run: |
+          sh -n entrypoint.sh
+          python3 -c 'import json; e=json.load(open("egg-levilamina-wine.json")); assert e["meta"]["version"]=="PTDL_v2"; [json.loads(e["config"][k]) for k in ("files","startup","logs")]'
+          docker build --platform linux/amd64 --tag levilamina-ci .
+          docker run --rm --entrypoint lip levilamina-ci --version
+          set +e
+          output=$(docker run --rm levilamina-ci 2>&1)
+          status=$?
+          set -e
+          test "$status" -eq 1
+          [[ "$output" == *"Set EULA=TRUE"* ]]
+      - name: Publish to GHCR
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/levilamina-pterodactyl"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag levilamina-ci "$image:sha-$GITHUB_SHA"
+          docker tag levilamina-ci "$image:latest"
+          docker push "$image:sha-$GITHUB_SHA"
+          docker push "$image:latest"
