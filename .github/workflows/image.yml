@@ -20,12 +20,20 @@ jobs:
       - name: Validate source and build
         shell: bash
         run: |
-          sh -n entrypoint.sh
-          python3 -c 'import json; e=json.load(open("egg-levilamina-wine.json")); assert e["meta"]["version"]=="PTDL_v2"; [json.loads(e["config"][k]) for k in ("files","startup","logs")]'
-          docker build --platform linux/amd64 --tag levilamina-ci .
-          docker run --rm --entrypoint lip levilamina-ci --version
+          for script in levi-exec levi-install levi-prepare; do sh -n "$script"; done
+          python3 -c 'import json; e=json.load(open("egg-levilamina-wine.json")); assert e["meta"]["version"]=="PTDL_v2"; assert e["startup"]=="levi-prepare && exec lip run"; [json.loads(e["config"][k]) for k in ("files","startup","logs")]'
+          docker build --platform linux/amd64 --target installer --tag levilamina-installer-ci .
+          docker build --platform linux/amd64 --target runtime --tag levilamina-ci .
+          data=$(mktemp -d)
+          sudo chown 988:988 "$data"
+          docker run --rm --read-only --tmpfs /tmp:exec --user 988:988 \
+            -v "$data:/home/container" \
+            -e 'STARTUP=test "$(readlink "$XDG_DATA_HOME/lip/wine")" = /opt/lip-wine && exec lip --version' \
+            levilamina-ci
+          printf '%s\n' 'exec /usr/local/bin/levi-install' > "$RUNNER_TEMP/install.sh"
           set +e
-          output=$(docker run --rm levilamina-ci 2>&1)
+          output=$(docker run --rm -v "$data:/mnt/server" -v "$RUNNER_TEMP/install.sh:/mnt/install/install.sh:ro" \
+            levilamina-installer-ci sh /mnt/install/install.sh 2>&1)
           status=$?
           set -e
           test "$status" -eq 1
@@ -40,5 +48,9 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker tag levilamina-ci "$image:sha-$GITHUB_SHA"
           docker tag levilamina-ci "$image:latest"
+          docker tag levilamina-installer-ci "$image:installer-sha-$GITHUB_SHA"
+          docker tag levilamina-installer-ci "$image:installer"
           docker push "$image:sha-$GITHUB_SHA"
+          docker push "$image:installer-sha-$GITHUB_SHA"
           docker push "$image:latest"
+          docker push "$image:installer"

@@ -1,56 +1,63 @@
 # LeviLamina di Pterodactyl
 
-Image untuk node Wings Linux x86_64. Minecraft Bedrock Dedicated Server versi Windows dan LeviLamina berjalan lewat Wine yang dikelola lip. File server, world, konfigurasi lip, dan prefix Wine disimpan dalam volume Wings di /home/container.
+Untuk node Wings Linux x86_64. Build menghasilkan dua image dengan lip Linux 0.41.1 dan Wine yang sama. Tahap build memicu lip untuk mengunduh dan memverifikasi Wine melalui paket lokal dengan hook Windows sederhana. Hanya direktori Wine yang disalin ke image akhir di /opt/lip-wine. Saat instalasi dan runtime, lip mengaksesnya melalui symlink dalam direktori sementara, tanpa menyalin binary Wine ke volume server.
 
-Adaptasi mengikuti [Dockerfile upstream](https://github.com/LiteLDev/docker-levilamina-server/blob/main/wine/Dockerfile), termasuk lip 0.41.1, checksum unduhan, dan pustaka Linux. [Entrypoint upstream](https://github.com/LiteLDev/docker-levilamina-server/blob/main/wine/entrypoint.sh) memasang server saat boot pertama lalu meneruskan konsol dan proses stop melalui lip. [Compose upstream](https://github.com/LiteLDev/docker-levilamina-server/blob/main/wine/compose.yaml) memasang volume di /data dan membuka port UDP. Adaptasi ini memakai volume standar Wings, menangani UID numerik dari node, dan menyetel port setelah instalasi pertama.
+Installer memasang BDS, LeviLamina, dan paket tambahan pada tahap **Installing**. World, state lip, cache, konfigurasi, dan prefix .lip/wine yang berisi runtime Visual C++ disimpan di volume server. Installer memakai pemilik volume non-root sebagai UID/GID proses lip. Runtime menyetel alokasi UDP lalu menjalankan server lewat lip.
+
+[Penyimpanan Wine dan prefix lip](https://levimc.org/lip/guides/linux_macos.html) · [Kode installer Wings](https://github.com/pterodactyl/wings/blob/develop/server/install.go)
 
 ## Build dan publish
 
-1. Ekstrak paket. Masukkan seluruh isi direktori, termasuk .github, ke root repo GitHub.
-2. Push ke branch main atau jalankan **Build and publish Linux x64 image** dari branch main. Workflow memeriksa sintaks dan JSON, membangun image, menjalankan pemeriksaan lip dan penolakan EULA, lalu menerbitkan tag latest dan sha-<commit> ke ghcr.io/<owner>/levilamina-pterodactyl.
-3. Atur visibilitas package ke **Public** agar Wings dapat menarik image. Untuk package privat, konfigurasikan autentikasi registry di Wings. Jika package sudah ada, pastikan repo ini memiliki akses tulis.
-4. Dalam egg, ganti ghcr.io/your-owner/levilamina-pterodactyl:latest dengan alamat image Anda. Gunakan tag sha-<commit> untuk menahan image pada satu revisi.
+1. Ekstrak ZIP dan masukkan seluruh isi direktori, termasuk .github, ke root repo GitHub.
+2. Push ke main atau jalankan workflow **Build and publish Linux x64 image** dari main. Workflow membangun kedua image dan memeriksa installer serta startup yang dapat diedit.
+3. Beri Wings akses tarik ke package GHCR dengan membuatnya publik atau mengonfigurasi kredensial registry di node.
+4. Ganti kedua alamat ghcr.io/your-owner/levilamina-pterodactyl dalam egg dengan alamat package kamu. Bagian docker_images memakai tag latest dan scripts.installation.container memakai tag installer. Untuk menahan keduanya pada commit yang sama, gunakan pasangan sha-<commit> dan installer-sha-<commit>.
 
-Build manual dari root repo dengan Docker dan BuildKit. Ganti OWNER dengan nama akun atau organisasi GitHub huruf kecil.
+Build dan publish manual dengan Docker BuildKit. Ganti OWNER dengan nama akun atau organisasi huruf kecil.
 
 ```sh
-image=ghcr.io/OWNER/levilamina-pterodactyl:latest
-docker build --platform linux/amd64 -t "$image" .
+image=ghcr.io/OWNER/levilamina-pterodactyl
+docker build --platform linux/amd64 --target installer -t "$image:installer" .
+docker build --platform linux/amd64 --target runtime -t "$image:latest" .
 docker login ghcr.io
-docker push "$image"
+docker push "$image:installer"
+docker push "$image:latest"
 ```
 
-## Impor dan jalankan di Panel
+## Panel dan startup
 
-1. Buka **Admin → Nests → Import Egg**, pilih nest Minecraft, lalu unggah egg-levilamina-wine.json yang sudah memuat alamat image Anda.
-2. Buat server dengan egg itu. Pilih alokasi utama pada port UDP yang tersedia, misalnya 19132 atau 19142, dan izinkan port itu di firewall. Entrypoint menyetel server-port dari SERVER_PORT pada setiap boot dan mematikan LAN visibility. Port IPv6 internal memakai 19133, atau 19132 jika port utama 19133. Untuk koneksi Bedrock, gunakan alokasi utama.
-3. Pada **Startup**, set EULA ke TRUE setelah Anda menyetujui [Minecraft EULA](https://www.minecraft.net/eula). Biarkan perintah startup /usr/local/bin/entrypoint.sh dan stop command stop.
-4. Set VERSION ke LATEST atau versi eksplisit, misalnya 26.60.7. Administrator dapat mengisi PACKAGES dengan nama paket lip yang dipisahkan spasi dan GITHUB_MIRROR_URL dengan alamat proxy GitHub tepercaya. Server memerlukan akses keluar untuk mengunduh paket, Wine, Visual C++ runtime, dan BDS.
-5. Setelah instalasi Panel selesai, klik **Start**. Unduhan game berlangsung pada boot pertama. Tunggu keluaran **Server started**, lalu hubungkan Minecraft Bedrock yang versinya cocok dengan BDS ke IP dan port alokasi utama.
-6. Jalankan perintah list di Console, tekan **Stop**, lalu tekan **Start**. Pastikan perintah konsol dijawab, server berhenti normal, dan world tersimpan setelah restart.
+1. Impor egg JSON, atau perbarui konfigurasi egg yang sudah diimpor termasuk **Docker Images**, **Startup Command**, serta image dan skrip di **Install Script**. Server yang sudah dibuat menyimpan image dan startup sendiri. Perbarui keduanya dari tab **Startup** admin untuk server tersebut.
+2. Buat server dengan alokasi UDP utama, misalnya 19142. Biarkan **Skip Egg Install Script** kosong. Isi EULA=TRUE setelah menyetujui [Minecraft EULA](https://www.minecraft.net/eula), dan pilih VERSION sebelum **Create Server**. VERSION menerima LATEST atau versi eksplisit seperti 26.60.7.
+3. Paket tambahan diatur lewat PACKAGES sebagai daftar sumber lip yang dipisahkan spasi. Administrator dapat mengisi GITHUB_MIRROR_URL dengan alamat proxy tepercaya. Image dibangun dengan akses ke unduhan Wine. Installer di node masih membutuhkan akses keluar untuk BDS, paket lip dan runtime Visual C++.
+4. Tunggu tahap **Installing** selesai. Jika instalasi belum lengkap, startup bawaan meminta kamu memeriksa log instalasi atau menjalankan **Reinstall**. Stop command tetap berupa perintah konsol stop.
 
-VERSION dan PACKAGES berlaku untuk pemasangan awal. Untuk upgrade, buat cadangan volume, uji versi baru pada salinan, dan gunakan operasi paket lip yang sesuai. Mengosongkan GITHUB_MIRROR_URL mempertahankan konfigurasi proxy yang sudah disimpan lip.
-
-## Pindah dari image upstream
-
-Hentikan server dan cadangkan volume lama. Salin seluruh isi /data, termasuk file tersembunyi, worlds/, mods/, dan server.properties, ke root volume Wings sebelum start pertama. Pastikan UID/GID Wings dapat membaca dan menulis volume. Entrypoint mencoba migrasi upstream jika menemukan tooth_lock.json tanpa .lip/state.json. Uji boot pada salinan karena migrasi dan pemindahan prefix Wine belum diuji. Untuk layout lama yang berbeda, pindahkan world dan konfigurasi ke instalasi baru yang sudah sempat boot dan berhenti.
-
-## Uji Docker pada node Linux
-
-Perintah ini menguji UID selain UID bawaan image, volume persisten, root filesystem read-only, dan port UDP selain port default. Jalankan dengan EULA=TRUE hanya setelah Anda menyetujui EULA.
+Startup bawaan berupa satu baris shell yang dapat diedit lewat Panel. Contoh mengganti konfigurasi debug sebelum menjalankan proses utama.
 
 ```sh
-docker build --platform linux/amd64 -t levilamina-pterodactyl:test .
+WINEDEBUG=-all; export WINEDEBUG; levi-prepare && exec lip run
+```
+
+Gunakan sintaks shell seperti $SERVER_PORT untuk variabel lingkungan. Pertahankan levi-prepare untuk menyetel alokasi Panel ke server-port dan exec pada program terakhir untuk meneruskan sinyal stop. Port IPv6 internal memakai 19133, atau 19132 saat alokasi utama 19133. Pengaturan game lainnya ada di server.properties.
+
+## Server yang sudah ada
+
+Cadangkan volume sebelum mengganti image. Reinstall menjalankan skrip installer terhadap volume yang sama. Jika .lip/state.json dan bedrock_server_mod.exe sudah ada, skrip mempertahankan instalasi; pengaturan VERSION dan PACKAGES hanya berlaku pada pemasangan awal. Untuk volume lama dengan tooth_lock.json, skrip mencoba jalur migrasi LiteLDev. Coba migrasi pada salinan volume terlebih dulu.
+
+Jika versi sebelumnya menaruh binary Wine di .local/share/lip/wine, versi baru menggunakan salinan yang ada di image. Setelah backup dan uji boot berhasil, salinan lama di volume dapat dibersihkan saat server berhenti. Pertahankan .lip/wine karena itu prefix per server.
+
+## Uji dari Docker
+
+Gunakan host Linux x86_64 dengan Docker. Siapkan kedua image lokal sesuai perintah build di atas. Ganti OWNER dan set EULA=TRUE hanya setelah kamu menyetujui EULA.
+
+```sh
+image=ghcr.io/OWNER/levilamina-pterodactyl
 data_dir=$(mktemp -d)
 sudo chown 988:988 "$data_dir"
+docker run --rm -v "$data_dir:/mnt/server" -e EULA=TRUE -e VERSION=26.60.7 \
+  "$image:installer" sh -ec 'exec levi-install'
 docker run --name levi-smoke -it --read-only --tmpfs /tmp:rw,exec,size=100m \
-  --user 988:988 --cap-drop ALL --security-opt no-new-privileges \
-  --mount "type=bind,src=$data_dir,dst=/home/container" \
-  -p 19142:19142/udp -e SERVER_PORT=19142 \
-  -e STARTUP=/usr/local/bin/entrypoint.sh -e EULA=TRUE -e VERSION=26.60.7 \
-  levilamina-pterodactyl:test
+  --user 988:988 -v "$data_dir:/home/container" -p 19142:19142/udp \
+  -e SERVER_PORT=19142 -e 'STARTUP=levi-prepare && exec lip run' "$image:latest"
 ```
 
-Tunggu **Server started**, sambungkan klien, lalu ketik list dan stop. Jalankan docker start -ai levi-smoke untuk memeriksa world dan mengonfirmasi lip melewati pemasangan awal. Setelah selesai, docker rm levi-smoke menghapus kontainer sementara. Direktori data tetap tersedia.
-
-Build dan publikasi image, boot Wine/BDS, dan integrasi Wings belum dijalankan dalam sesi ini. Workflow akan menjalankan cek build saat repo diunggah. Gunakan tes Docker dan langkah Panel untuk memeriksa runtime dan integrasi.
+Tunggu **Server started**, hubungkan klien Bedrock, kirim perintah list dan stop, lalu restart untuk memeriksa world. Periksa juga bahwa prefix .lip/wine terbentuk dan volume baru tidak memuat binary Wine. Build image dan integrasi runtime serta Wings belum dijalankan di sesi ini.

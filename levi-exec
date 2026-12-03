@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+
+# Keep lip's lock writable while sharing Wine from the image.
+session_dir=$(mktemp -d /tmp/levilamina.XXXXXX)
+export XDG_DATA_HOME="$session_dir/data"
+mkdir -p "$XDG_DATA_HOME/lip"
+ln -s /opt/lip-wine "$XDG_DATA_HOME/lip/wine"
+
+# Wings uses the node's numeric user, which can be absent from /etc/passwd.
+uid=$(id -u)
+gid=$(id -g)
+if ! getent passwd "$uid" >/dev/null; then
+    cat /etc/passwd > "$session_dir/passwd"
+    printf 'wings-runtime:x:%s:%s::%s:/bin/sh\n' "$uid" "$gid" "$HOME" >> "$session_dir/passwd"
+    cat /etc/group > "$session_dir/group"
+    if ! getent group "$gid" >/dev/null; then
+        printf 'wings-runtime:x:%s:\n' "$gid" >> "$session_dir/group"
+    fi
+    export NSS_WRAPPER_PASSWD="$session_dir/passwd"
+    export NSS_WRAPPER_GROUP="$session_dir/group"
+    export LD_PRELOAD="/usr/lib/x86_64-linux-gnu/libnss_wrapper.so${LD_PRELOAD:+:$LD_PRELOAD}"
+fi
+
+cd "$HOME"
+exec "$@"

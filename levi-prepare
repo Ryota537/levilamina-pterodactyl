@@ -1,0 +1,35 @@
+#!/bin/sh
+set -eu
+umask 022
+
+fail() {
+    printf '%s\n' "$*" >&2
+    exit 1
+}
+
+[ -f .lip/state.json ] && [ -f bedrock_server_mod.exe ] ||
+    fail 'LeviLamina belum terpasang. Periksa log instalasi atau jalankan Reinstall.'
+
+port=${SERVER_PORT:-19132}
+case "$port" in
+    ''|*[!0-9]*|0*|??????*) fail 'SERVER_PORT harus berupa angka 1–65535.' ;;
+esac
+[ "$port" -le 65535 ] || fail 'SERVER_PORT di luar rentang 1–65535.'
+ipv6_port=19133
+[ "$port" != "$ipv6_port" ] || ipv6_port=19132
+
+properties=server.properties
+[ -f "$properties" ] || touch "$properties"
+updated=$(mktemp .server.properties.XXXXXX)
+trap 'rm -f "$updated"' EXIT
+awk -v port="$port" -v ipv6_port="$ipv6_port" '
+    !/^[[:space:]]*(server-port|server-portv6|enable-lan-visibility)[[:space:]]*=/ { print }
+    END {
+        print "server-port=" port
+        print "server-portv6=" ipv6_port
+        print "enable-lan-visibility=false"
+    }
+' "$properties" > "$updated"
+chmod --reference="$properties" "$updated"
+mv -fT "$updated" "$properties"
+trap - EXIT

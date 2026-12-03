@@ -1,0 +1,10 @@
+format = 4
+id = "example.org/image/wine-bootstrap"
+version = "1.0.0"
+
+[[variants.""]]
+side = "server"
+platform = "win-x64"
+
+[variants."".hooks]
+post_install = ["exit /b 0"]

@@ -1,3 +1,6 @@
 **
 !Dockerfile
-!entrypoint.sh
+!levi-exec
+!levi-install
+!levi-prepare
+!wine-bootstrap.toml

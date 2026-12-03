@@ -1,0 +1,62 @@
+#!/bin/sh
+set -efu
+umask 022
+
+if [ "$(id -u)" -eq 0 ]; then
+    uid=$(stat -c '%u' /mnt/server)
+    gid=$(stat -c '%g' /mnt/server)
+    if [ "$uid" -eq 0 ]; then
+        printf '%s\n' 'Volume /mnt/server harus dimiliki oleh UID runtime Wings non-root.' >&2
+        exit 1
+    fi
+    exec setpriv --reuid "$uid" --regid "$gid" --clear-groups --no-new-privs \
+        /usr/local/bin/levi-exec /usr/local/bin/levi-install
+fi
+
+if [ "${EULA:-}" != TRUE ]; then
+    printf '%s\n' 'Set EULA=TRUE saat membuat server setelah menyetujui Minecraft EULA.' >&2
+    exit 1
+fi
+
+if [ -n "${GITHUB_MIRROR_URL:-}" ]; then
+    lip config set github_proxy "$GITHUB_MIRROR_URL"
+fi
+
+if [ -f tooth_lock.json ] && [ ! -f .lip/state.json ]; then
+    installed=$(lip list)
+    game=$(printf '%s\n' "$installed" | sed -n 's|.*github\.com/LiteLDev/bds@\([^ ]*\).*|\1|p' | head -n 1)
+    loader_version=$(printf '%s\n' "$installed" | sed -n 's|.*github\.com/LiteLDev/LeviLamina@\([^ ]*\).*|\1|p' | head -n 1)
+    if [ -z "$game" ] || [ -z "$loader_version" ]; then
+        printf '%s\n' 'Versi BDS dan LeviLamina tidak ditemukan di volume lama.' >&2
+        exit 1
+    fi
+    lip setup --accept-eula --game "$game" --loader "levilamina@$loader_version"
+fi
+
+if [ -f .lip/state.json ] && [ -f bedrock_server_mod.exe ]; then
+    printf '%s\n' 'LeviLamina sudah terpasang. Instalasi yang ada dipertahankan.'
+    exit 0
+fi
+
+loader=github.com/LiteLDev/LeviLamina
+version=${VERSION:-LATEST}
+case "$version" in
+    LATEST) ;;
+    *[!0-9A-Za-z.+-]*|[!0-9]*)
+        printf '%s\n' 'VERSION harus LATEST atau nomor versi LeviLamina.' >&2
+        exit 1 ;;
+    *) loader="$loader@$version" ;;
+esac
+
+set --
+for package in ${PACKAGES:-}; do
+    case "$package" in
+        -*) printf '%s\n' 'PACKAGES hanya menerima nama paket lip.' >&2; exit 1 ;;
+    esac
+    set -- "$@" "$package"
+done
+
+lip install --accept-eula "$loader" "$@"
+test -f .lip/state.json
+test -f bedrock_server_mod.exe
+printf '%s\n' 'Instalasi LeviLamina selesai.'

@@ -6,13 +6,13 @@
     },
     "name": "LeviLamina (Wine Linux x64)",
     "author": "maintainer@example.invalid",
-    "description": "Minecraft Bedrock Dedicated Server dengan LeviLamina melalui Wine. lip memasang server pada boot pertama.",
+    "description": "Minecraft Bedrock Dedicated Server dengan LeviLamina melalui Wine. lip memasang server pada tahap Installing di Panel.",
     "features": [],
     "docker_images": {
-        "Wine Linux x64": "ghcr.io/ryota537/levilamina-pterodactyl:latest"
+        "Wine Linux x64": "ghcr.io/your-owner/levilamina-pterodactyl:latest"
     },
     "file_denylist": [],
-    "startup": "/usr/local/bin/entrypoint.sh",
+    "startup": "levi-prepare && exec lip run",
     "config": {
         "files": "{}",
         "startup": "{\"done\":\"Server started\"}",
@@ -21,15 +21,15 @@
     },
     "scripts": {
         "installation": {
-            "script": "#!/bin/sh\nset -eu\ncd /mnt/server\nprintf '%s\\n' 'Server dipasang oleh lip saat boot pertama. Atur EULA sebelum Start.'\n",
-            "container": "debian:stable-slim",
+            "script": "#!/bin/sh\nset -eu\nexec /usr/local/bin/levi-install\n",
+            "container": "ghcr.io/your-owner/levilamina-pterodactyl:installer",
             "entrypoint": "sh"
         }
     },
     "variables": [
         {
             "name": "Minecraft EULA",
-            "description": "Set TRUE hanya setelah menyetujui https://www.minecraft.net/eula.",
+            "description": "Set TRUE saat Create Server, setelah menyetujui https://www.minecraft.net/eula.",
             "env_variable": "EULA",
             "default_value": "FALSE",
             "user_viewable": true,
@@ -44,7 +44,7 @@
             "default_value": "LATEST",
             "user_viewable": true,
             "user_editable": false,
-            "rules": "required|string|max:64|regex:/\\A(?:LATEST|[0-9][0-9A-Za-z.+-]*)\\z/",
+            "rules": "required|string|max:64",
             "field_type": "text"
         },
         {
